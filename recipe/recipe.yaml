@@ -8,9 +8,30 @@ package:
 
 source:
   path: ..
+  # Copy only the sources the build needs. Everything else in the working
+  # tree (local build output, prebuilt init.* binaries, a stale k.h, scratch
+  # files) is left out, so a local build can't package stale binaries.
   filter:
+    include:
+      - init.q
+      - README.md
+      - LICENSE
+      - common.mk
+      - targets.mk
+      - q.def
+      - bit/**
+      - defer/**
+      - flock/**
+      - udp/**
+      - selectk/**
     exclude:
-      - recipe/**
+      - "**/k.h"
+      - "**/*.so"
+      - "**/*.dll"
+      - "**/*.a"
+      - "**/*.o"
+      - "**/.zig-cache*/**"
+      - "**/zig-out*/**"
 
 build:
   number: 0
@@ -29,6 +50,7 @@ requirements:
     - make
     - zig ==0.13.0
     - patchelf
+    - curl  # common.mk downloads k.h
 
 tests:
   - if: target_platform == "linux-64"
