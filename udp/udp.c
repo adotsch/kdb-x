@@ -278,6 +278,33 @@ K ujoin(K h, K a)
     R r1(h);
 }
 
+// urecvbuf[h;n]: the receive buffer of socket h, set to n bytes if n>0, returns
+// its size. Linux reports twice the size set (the kernel's bookkeeping
+// overhead) and caps it at net.core.rmem_max, unless the process has
+// CAP_NET_ADMIN: then SO_RCVBUFFORCE sets it past the cap.
+K udp_recvbuf(K h, K n)
+{
+    if((h->t!=-KI && h->t!=-KJ) || (n->t!=-KI && n->t!=-KJ)) R krr("type");
+    J sock = h->t==-KI ? h->i : h->j;
+    J size = n->t==-KI ? n->i : n->j;
+    if(sock<=0 || sock>2147483647) R krr("socket");
+    if(size>2147483647) R krr("size");
+    if(size>0)
+    {
+        int v = (int)size;
+        int ok = 0;
+#ifdef SO_RCVBUFFORCE
+        ok = 0==setsockopt((int)sock, SOL_SOCKET, SO_RCVBUFFORCE, (const char*)&v, sizeof(v));
+#endif
+        if(!ok && 0>setsockopt((int)sock, SOL_SOCKET, SO_RCVBUF, (const char*)&v, sizeof(v)))
+            R orr("recvbuf");
+    }
+    int got = 0;
+    socklen_t len = sizeof(got);
+    if(0>getsockopt((int)sock, SOL_SOCKET, SO_RCVBUF, (char*)&got, &len)) R orr("recvbuf");
+    R kj(got);
+}
+
 K udp_send(K a, K p, K msg)
 {
     if(udp_sock<0)
@@ -286,7 +313,7 @@ K udp_send(K a, K p, K msg)
         if(sock<0) R 0;
         udp_sock = sock;
     }
-    if(a->t!=-KS) krr("type");
+    if(a->t!=-KS) R krr("type");
     if(p->t!=-KI && p->t!=-KJ) R krr("type");
     if(msg->t!=KC && msg->t!=KG) R krr("type");
     struct sockaddr_in addr = {0};
@@ -379,5 +406,5 @@ K interfaces(K unused)
 __attribute__((visibility("default")))
 K kexport()
 {
-    R k(0,"`ulisten`ujoin`usend`ifls!",knk(4,dl(udp_listen,2),dl(ujoin,2),dl(udp_send,3),dl(interfaces,1)),0);
+    R k(0,"`ulisten`ujoin`urecvbuf`usend`ifls!",knk(5,dl(udp_listen,2),dl(ujoin,2),dl(udp_recvbuf,2),dl(udp_send,3),dl(interfaces,1)),0);
 }
